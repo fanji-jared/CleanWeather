@@ -100,4 +100,21 @@
     <string name="pull_last_update">上次更新 %1$s</string>
     <string name="pull_release_refresh">松手刷新 · 上次更新 %1$s</string>
     <string name="last_update_unknown">暂无记录</string>
+
+    <!-- 桌面小组件 -->
+    <string name="widget_small_label">纯净天气 · 简约</string>
+    <string name="widget_small_desc">当前天气、空气质量与实时时钟</string>
+    <string name="widget_hourly_label">纯净天气 · 逐时预报</string>
+    <string name="widget_hourly_desc">温度曲线与逐小时天气，点击 ‹ › 翻页查看每个小时</string>
+    <string name="widget_rain_label">纯净天气 · 降水提醒</string>
+    <string name="widget_rain_desc">分钟级降水预告与逐小时降水概率，关注今天会不会下雨</string>
+    <string name="widget_trend_label">纯净天气 · 温度趋势</string>
+    <string name="widget_trend_desc">未来 24 小时温度曲线与最高最低温</string>
+    <string name="widget_no_data">打开应用获取天气数据</string>
+    <string name="widget_now">现在</string>
+    <string name="widget_rain_title">降水提醒</string>
+    <string name="widget_trend_title">温度趋势</string>
+    <string name="widget_next_24h">未来 24 小时</string>
+    <string name="widget_no_precip_12h">未来 12 小时无降水迹象</string>
+    <string name="widget_low_precip_12h">未来 12 小时降水概率较低</string>
 </resources>

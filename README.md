@@ -31,8 +31,8 @@
 | --- | --- |
 | 应用名 | 纯净天气（CleanWeather） |
 | 包名 | `com.cleanweather.app` |
-| 版本 | 1.0.3（versionCode 4） |
-| 产物 | `dist/CleanWeather-1.0.3-release.apk`（已签名） |
+| 版本 | 1.1.0（versionCode 6） |
+| 产物 | `dist/CleanWeather-1.1.0-release.apk`（已签名） |
 | 最低版本 | **Android 5.0（API 21）** |
 | 目标版本 | Android 14（API 34） |
 | 第三方依赖 | **零依赖**（纯 Java + Android 原生 API） |
@@ -642,6 +642,46 @@ jarsigner -verify app-release.apk     # → "jar verified."
 
 > 本节记录每一次版本迭代中的 Bug 修复与改进，方便回溯与学习。
 > 每一个条目都写清了「现象 / 根因 / 修复」，这正是初学者最该积累的部分。
+
+### v1.1.0（versionCode 6）— 桌面小组件（原子组件）
+
+**发布日期**：2026-10-19
+
+本次为功能增强版本，新增 4 款可添加到手机桌面的天气小组件（各厂商「小组件 / 原子组件」通用），
+点击组件可打开 App 对应界面；从简单到复杂、从整体概览到单一指标，可自由选择组合。
+
+#### ✨ 新增：4 款桌面小组件
+
+| 组件 | 尺寸 | 内容 |
+| --- | --- | --- |
+| 简约 | 2×2 | 当前温度 + 一字天气 + 空气等级 + 最高/最低温 + 实时时钟 |
+| 逐时预报 | 4×3 | 顶部：温度℃ + 一字描述（雨 / 雾 / 晴…）+ 空气「优 / 良 / 差」胶囊；中部：以「现在」为虚线基线的温度曲线；底部：5 列形象天气图标 + 时间，与曲线一一对应；‹ › 翻页浏览每小时 |
+| 降水提醒 | 4×2 | 分钟级降水预告（如「预计 xx:xx 左右下雨」）+ 未来 6 小时降水概率图标排 |
+| 温度趋势 | 4×2 | 未来 24 小时温度曲线，最高 / 最低温着色标注 |
+
+- **点击行为**：点击组件打开主页；点击曲线区域直接进入「每小时预报」详情页；
+  逐时组件的 ‹ › 按钮在组件自身上翻页（页码随组件独立保存，支持循环翻页）。
+- **数据同步**：App 内刷新天气后组件立即更新；组件每 30 分钟自动刷新一次，
+  30 分钟内复用本地缓存，避免频繁联网耗电。
+
+#### 🔧 实现要点（RemoteViews 的限制与对策）
+
+- RemoteViews 不支持自定义 View 与横向滚动 → 温度曲线在 App 进程内用 `Canvas` 画成 `Bitmap` 再塞进 `ImageView`；
+- 矢量图标在部分第三方桌面进程（如 VIVO 原子组件）中膨胀存在兼容风险 → 图标先栅格化为 Bitmap 再下发；
+- 「向左滑动查看每小时」在 RemoteViews 上不可行 → 以 ‹ › 点击翻页实现等效浏览；
+- 广播接收器不宜长时占用 → `goAsync` + 单线程串行拉取，30 秒内去重合并刷新请求。
+
+- **涉及文件**：新增 [widget 包](app/src/main/java/com/cleanweather/app/widget/)
+  （`WeatherWidgetBase` / `WidgetRenderer` / `WidgetSync` / `WidgetPrefs` + 4 个 Provider），
+  4 套布局与 widget-info 元数据；[MainActivity.java](app/src/main/java/com/cleanweather/app/MainActivity.java) 网络刷新成功后同步组件。
+
+#### ✅ 本次验证
+
+- `gradle assembleRelease` → **BUILD SUCCESSFUL**；
+- `aapt2 dump badging` → `versionCode=6`、`versionName=1.1.0`、`sdkVersion=21`、`targetSdkVersion=34`；
+- `apksigner verify` → v1 + v2 签名验证通过。
+
+---
 
 ### v1.0.3（versionCode 4）— 定位精度、搜索体验与设置中心
 

@@ -14,6 +14,7 @@ import com.cleanweather.app.util.Locator;
 import com.cleanweather.app.util.SystemBar;
 import com.cleanweather.app.util.TimeUtil;
 import com.cleanweather.app.util.UpdateFlow;
+import com.cleanweather.app.widget.WidgetSync;
 
 import android.Manifest;
 import android.animation.ArgbEvaluator;
@@ -271,6 +272,8 @@ public class MainActivity extends Activity {
                             store.setLastUpdateTime(System.currentTimeMillis());
                             data = wd;
                             render();
+                            // 数据有更新，同步刷新桌面小组件
+                            WidgetSync.updateAllFromApp(MainActivity.this);
                         }
                     });
                 } catch (final Exception e) {

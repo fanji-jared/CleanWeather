@@ -53,6 +53,55 @@
             android:exported="false"
             android:screenOrientation="portrait" />
 
+        <!-- 桌面小组件（部分系统称"原子组件"，如 OriginOS） -->
+        <receiver
+            android:name=".widget.SmallWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_small_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_small_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.HourlyWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_hourly_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_hourly_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.RainWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_rain_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_rain_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.TrendWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_trend_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_trend_info" />
+        </receiver>
+
         <!-- 后台更新下载（前台服务 + 通知栏进度） -->
         <service
             android:name=".update.UpdateService"
