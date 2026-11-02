@@ -20,6 +20,7 @@ public class CityStore {
     private static final String KEY_AUTO_UPDATE = "auto_check_update";
     private static final String KEY_LAST_UPDATE = "last_update_time";
     private static final String KEY_CACHE_PREFIX = "cache_";
+    private static final String KEY_CACHE_TIME_PREFIX = "cache_time_";
 
     private final SharedPreferences prefs;
 
@@ -65,6 +66,15 @@ public class CityStore {
 
     public String loadWeatherCache(String cityId) {
         return prefs.getString(KEY_CACHE_PREFIX + cityId, null);
+    }
+
+    /** 每城市最近一次缓存写入时间（小组件按各自城市判断缓存是否过期） */
+    public long getCacheTime(String cityId) {
+        return prefs.getLong(KEY_CACHE_TIME_PREFIX + cityId, 0L);
+    }
+
+    public void setCacheTime(String cityId, long time) {
+        prefs.edit().putLong(KEY_CACHE_TIME_PREFIX + cityId, time).apply();
     }
 
     /** 是否已经弹过一次定位权限申请（避免每次启动都打扰用户） */

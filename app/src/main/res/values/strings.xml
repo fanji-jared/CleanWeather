@@ -102,13 +102,13 @@
     <string name="last_update_unknown">暂无记录</string>
 
     <!-- 桌面小组件 -->
-    <string name="widget_small_label">纯净天气 · 简约</string>
+    <string name="widget_small_label">简约天气</string>
     <string name="widget_small_desc">当前天气、空气质量与实时时钟</string>
-    <string name="widget_hourly_label">纯净天气 · 逐时预报</string>
+    <string name="widget_hourly_label">逐时预报</string>
     <string name="widget_hourly_desc">温度曲线与逐小时天气，点击 ‹ › 翻页查看每个小时</string>
-    <string name="widget_rain_label">纯净天气 · 降水提醒</string>
+    <string name="widget_rain_label">降水提醒</string>
     <string name="widget_rain_desc">分钟级降水预告与逐小时降水概率，关注今天会不会下雨</string>
-    <string name="widget_trend_label">纯净天气 · 温度趋势</string>
+    <string name="widget_trend_label">温度趋势</string>
     <string name="widget_trend_desc">未来 24 小时温度曲线与最高最低温</string>
     <string name="widget_no_data">打开应用获取天气数据</string>
     <string name="widget_now">现在</string>
@@ -117,4 +117,16 @@
     <string name="widget_next_24h">未来 24 小时</string>
     <string name="widget_no_precip_12h">未来 12 小时无降水迹象</string>
     <string name="widget_low_precip_12h">未来 12 小时降水概率较低</string>
+
+    <!-- 小组件设置 -->
+    <string name="settings_widget">小组件</string>
+    <string name="widget_refresh_frequency">小组件刷新频率</string>
+    <string name="widget_refresh_summary">每 %1$d 分钟</string>
+    <string name="widget_manage">组件管理</string>
+    <string name="widget_manage_desc">设置各组件的数据来源城市与点击行为</string>
+    <string name="widget_click_to_open">点击进入应用</string>
+    <string name="widget_source_title">数据来源</string>
+    <string name="widget_source_follow">跟随应用当前城市</string>
+    <string name="widget_source_follow_fmt">跟随应用 · %1$s</string>
+    <string name="widget_empty_hint">桌面上还没有本应用的小组件\n回到桌面长按空白处，选择「小组件」即可添加</string>
 </resources>

@@ -4,6 +4,8 @@ import com.cleanweather.app.data.CityStore;
 import com.cleanweather.app.util.SystemBar;
 import com.cleanweather.app.util.UpdateChecker;
 import com.cleanweather.app.util.UpdateFlow;
+import com.cleanweather.app.widget.WidgetPrefs;
+import com.cleanweather.app.widget.WidgetSync;
 
 import android.Manifest;
 import android.app.Activity;
@@ -41,7 +43,7 @@ public class SettingsActivity extends Activity {
 
     private CityStore store;
     private LinearLayout container;
-    private TextView notifSubtitle, locSubtitle;
+    private TextView notifSubtitle, locSubtitle, freqSubtitle;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,6 +63,7 @@ public class SettingsActivity extends Activity {
 
         buildGeneral();
         buildPermissions();
+        buildWidgetSection();
         buildUpdateSection();
         buildAbout();
     }
@@ -114,6 +117,66 @@ public class SettingsActivity extends Activity {
                 });
 
         refreshPermissionState();
+    }
+
+    private void buildWidgetSection() {
+        addSectionLabel(getString(R.string.settings_widget));
+        LinearLayout section = addSection();
+
+        freqSubtitle = addActionRow(section, R.drawable.ic_update,
+                getString(R.string.widget_refresh_frequency),
+                freqSummaryText(), true,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showRefreshFreqDialog();
+                    }
+                });
+        addDivider(section);
+
+        addActionRow(section, R.drawable.ic_list,
+                getString(R.string.widget_manage),
+                getString(R.string.widget_manage_desc), true,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this, WidgetSettingsActivity.class));
+                    }
+                });
+    }
+
+    /** 当前刷新频率的展示文案（条目上显示当前值） */
+    private String freqSummaryText() {
+        return getString(R.string.widget_refresh_summary, WidgetPrefs.getRefreshMinutes(this));
+    }
+
+    /** 刷新频率单选对话框：选定后立即取消旧定时任务并按新周期重新注册 */
+    private void showRefreshFreqDialog() {
+        final int[] options = {15, 30, 60, 120};
+        int cur = WidgetPrefs.getRefreshMinutes(this);
+        int checked = -1;
+        String[] labels = new String[options.length];
+        for (int i = 0; i < options.length; i++) {
+            labels[i] = getString(R.string.widget_refresh_summary, options[i]);
+            if (options[i] == cur) checked = i;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(getString(R.string.widget_refresh_frequency))
+                .setSingleChoiceItems(labels, checked, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        int minutes = options[which];
+                        if (minutes != WidgetPrefs.getRefreshMinutes(SettingsActivity.this)) {
+                            WidgetPrefs.setRefreshMinutes(SettingsActivity.this, minutes);
+                            // 取消旧任务，按新周期重新注册
+                            WidgetSync.scheduleRefresh(SettingsActivity.this);
+                        }
+                        if (freqSubtitle != null) freqSubtitle.setText(freqSummaryText());
+                        dialog.dismiss();
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void buildUpdateSection() {

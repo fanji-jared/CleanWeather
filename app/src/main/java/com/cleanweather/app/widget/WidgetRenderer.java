@@ -59,11 +59,11 @@ public final class WidgetRenderer {
         if (cls.endsWith("HourlyWidgetProvider")) {
             views = renderHourly(ctx, am, appWidgetId, info.provider, data, city);
         } else if (cls.endsWith("RainWidgetProvider")) {
-            views = renderRain(ctx, data, city);
+            views = renderRain(ctx, appWidgetId, data, city);
         } else if (cls.endsWith("TrendWidgetProvider")) {
             views = renderTrend(ctx, am, appWidgetId, data, city);
         } else {
-            views = renderSmall(ctx, data, city);
+            views = renderSmall(ctx, appWidgetId, data, city);
         }
         if (views != null) {
             try {
@@ -75,7 +75,7 @@ public final class WidgetRenderer {
 
     // ================= 简约组件 (2x2) =================
 
-    private static RemoteViews renderSmall(Context ctx, WeatherData data, City city) {
+    private static RemoteViews renderSmall(Context ctx, int id, WeatherData data, City city) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_small);
         v.setTextViewText(R.id.w1City, city.name);
         if (data != null && data.current != null) {
@@ -92,7 +92,9 @@ public final class WidgetRenderer {
         } else {
             v.setTextViewText(R.id.w1Desc, ctx.getString(R.string.widget_no_data));
         }
-        v.setOnClickPendingIntent(R.id.widgetRoot, mainPi(ctx));
+        if (WidgetPrefs.isClickable(ctx, id)) {
+            v.setOnClickPendingIntent(R.id.widgetRoot, mainPi(ctx));
+        }
         return v;
     }
 
@@ -157,13 +159,16 @@ public final class WidgetRenderer {
                 renderCurve(ctx, pageHours, wPx, hPx, page == 0, 1, false));
 
         // ---- 点击行为：顶部打开主页；曲线进入逐小时详情；‹ › 翻页 ----
-        PendingIntent main = mainPi(ctx);
-        v.setOnClickPendingIntent(R.id.widgetRoot, main);
-        v.setOnClickPendingIntent(R.id.w2Temp, main);
-        v.setOnClickPendingIntent(R.id.w2Cond, main);
-        v.setOnClickPendingIntent(R.id.w2Aqi, main);
-        v.setOnClickPendingIntent(R.id.w2City, main);
-        v.setOnClickPendingIntent(R.id.w2Chart, hourlyPi(ctx, city));
+        if (WidgetPrefs.isClickable(ctx, id)) {
+            PendingIntent main = mainPi(ctx);
+            v.setOnClickPendingIntent(R.id.widgetRoot, main);
+            v.setOnClickPendingIntent(R.id.w2Temp, main);
+            v.setOnClickPendingIntent(R.id.w2Cond, main);
+            v.setOnClickPendingIntent(R.id.w2Aqi, main);
+            v.setOnClickPendingIntent(R.id.w2City, main);
+            v.setOnClickPendingIntent(R.id.w2Chart, hourlyPi(ctx, city));
+        }
+        // 翻页按钮不受"点击进入应用"开关影响，始终保留
         v.setOnClickPendingIntent(R.id.w2Prev, pagePi(ctx, provider, id, false));
         v.setOnClickPendingIntent(R.id.w2Next, pagePi(ctx, provider, id, true));
         return v;
@@ -171,7 +176,7 @@ public final class WidgetRenderer {
 
     // ================= 降水提醒组件 (4x2) =================
 
-    private static RemoteViews renderRain(Context ctx, WeatherData data, City city) {
+    private static RemoteViews renderRain(Context ctx, int id, WeatherData data, City city) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_rain);
         v.setTextViewText(R.id.w3City, city.name);
         v.setTextViewText(R.id.w3Summary, rainSummary(ctx, data));
@@ -202,7 +207,9 @@ public final class WidgetRenderer {
                 v.setViewVisibility(timeIds[i], View.INVISIBLE);
             }
         }
-        v.setOnClickPendingIntent(R.id.widgetRoot, mainPi(ctx));
+        if (WidgetPrefs.isClickable(ctx, id)) {
+            v.setOnClickPendingIntent(R.id.widgetRoot, mainPi(ctx));
+        }
         return v;
     }
 
@@ -253,8 +260,10 @@ public final class WidgetRenderer {
         v.setImageViewBitmap(R.id.w4Chart,
                 renderCurve(ctx, hours, wPx, hPx, true, 4, true));
 
-        v.setOnClickPendingIntent(R.id.widgetRoot, mainPi(ctx));
-        v.setOnClickPendingIntent(R.id.w4Chart, hourlyPi(ctx, city));
+        if (WidgetPrefs.isClickable(ctx, id)) {
+            v.setOnClickPendingIntent(R.id.widgetRoot, mainPi(ctx));
+            v.setOnClickPendingIntent(R.id.w4Chart, hourlyPi(ctx, city));
+        }
         return v;
     }
 

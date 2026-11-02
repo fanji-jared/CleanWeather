@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- JobScheduler 定时刷新任务重启后依然有效所需 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.location.network" android:required="false" />
@@ -50,6 +52,11 @@
 
         <activity
             android:name=".SettingsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".WidgetSettingsActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
 
@@ -101,6 +108,12 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_trend_info" />
         </receiver>
+
+        <!-- 小组件定时刷新（JobScheduler 周期唤醒，周期在设置页可调） -->
+        <service
+            android:name=".widget.WidgetJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- 后台更新下载（前台服务 + 通知栏进度） -->
         <service

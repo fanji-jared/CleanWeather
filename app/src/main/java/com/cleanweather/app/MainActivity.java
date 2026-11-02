@@ -83,6 +83,8 @@ public class MainActivity extends Activity {
 
         store = new CityStore(this);
         store.initDefault();
+        // 按设置页选择的周期注册小组件定时刷新任务（周期变化时自动重排）
+        WidgetSync.scheduleRefresh(this);
 
         bindViews();
         setupStatusBar();
@@ -269,7 +271,9 @@ public class MainActivity extends Activity {
                         @Override
                         public void run() {
                             store.saveWeatherCache(city.id, body);
-                            store.setLastUpdateTime(System.currentTimeMillis());
+                            long now = System.currentTimeMillis();
+                            store.setCacheTime(city.id, now);
+                            store.setLastUpdateTime(now);
                             data = wd;
                             render();
                             // 数据有更新，同步刷新桌面小组件

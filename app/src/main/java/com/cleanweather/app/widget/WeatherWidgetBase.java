@@ -23,6 +23,13 @@ public abstract class WeatherWidgetBase extends AppWidgetProvider {
     }
 
     @Override
+    public void onEnabled(Context context) {
+        super.onEnabled(context);
+        // 首个组件实例被添加时确保定时刷新任务已注册（应用未启动也能按周期更新）
+        WidgetSync.scheduleRefresh(context);
+    }
+
+    @Override
     public void onAppWidgetOptionsChanged(Context context, AppWidgetManager appWidgetManager,
                                           int appWidgetId, Bundle newOptions) {
         // 尺寸变化（拉伸/旋转）时按新尺寸重绘曲线 Bitmap

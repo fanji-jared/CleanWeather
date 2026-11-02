@@ -67,16 +67,23 @@
         <TextView
             android:id="@+id/w2Prev"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:padding="4dp"
+            android:layout_height="match_parent"
+            android:minWidth="40dp"
+            android:gravity="center"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
             android:text="‹"
             android:textColor="#CCFFFFFF"
-            android:textSize="18sp" />
+            android:textSize="22sp" />
 
         <TextView
             android:id="@+id/w2Page"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp"
             android:text="1/1"
             android:textColor="#80FFFFFF"
             android:textSize="10sp" />
@@ -84,11 +91,16 @@
         <TextView
             android:id="@+id/w2Next"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:padding="4dp"
+            android:layout_height="match_parent"
+            android:minWidth="40dp"
+            android:gravity="center"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
             android:text="›"
             android:textColor="#CCFFFFFF"
-            android:textSize="18sp" />
+            android:textSize="22sp" />
     </LinearLayout>
 
     <!-- 中部：温度曲线（与底部图标一一对应） -->
