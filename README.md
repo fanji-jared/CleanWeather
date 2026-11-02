@@ -454,6 +454,146 @@ for (int i = 0; i < pts.size() - 1; i++) {
   2. **天气码 + 昼夜 → 背景渐变**：晴天蓝、雨灰蓝、雪冷灰、夜间深蓝、雷雨墨绿等
 - 主题：`Theme.Material.NoActionBar` + 透明状态栏，沉浸式全屏渐变背景。
 
+### 5.10 桌面小组件（原子组件）实战
+
+> v1.1.0 新增。各厂商叫法不同——小米/原生叫「小组件」，VIVO 叫「原子组件」，
+> 华为/老系统叫「窗口小工具」，但在 Android 层它们都是同一套东西：**AppWidget**。
+> 本章以本项目为例，讲清楚「它到底是怎么跑起来的」，这是初学者最容易懵的部分。
+
+#### 5.10.1 本质：你的代码在 App 进程跑，界面在桌面进程显示
+
+小组件最反直觉的一点：**渲染它的不是你的 App，而是桌面（启动器）App**。
+所以它不能像普通页面那样 `setContentView()` 随便堆 View，流程是这样：
+
+```
+你的 App 进程                              桌面（启动器）进程
+─────────────                             ──────────────────
+WeatherWidgetBase.onUpdate() 被广播唤醒
+        │
+WidgetSync 拉取/读缓存 → WeatherData
+        │
+WidgetRenderer 构造一个 RemoteViews
+（注意：这是一份「视图操作清单」，不是真视图）
+        │
+AppWidgetManager.updateAppWidget() ──────▶ 收到清单，在它的进程里
+                                            真正创建 TextView/ImageView 并显示
+```
+
+**RemoteViews 的本质是一份跨进程的"操作指令清单"**（setText / setBitmap / setOnClickPendingIntent…）。
+桌面进程收到清单后，只代为执行白名单里的操作。这也解释了它的两大限制：
+
+1. **只能用白名单控件**：`FrameLayout/LinearLayout/TextView/ImageView/TextClock` 等寥寥数种。
+   自定义 View？不行。`RecyclerView`？不行。横向滑动？不行。
+2. **操作必须"可打包"**：文字、整数、Bitmap 可以跨进程传递，任何 Java 对象都不行。
+
+本项目 4 款组件的全部"看起来很复杂"的效果，都是绕着这两条限制做出来的：
+
+| 需求 | 限制 | 对策 |
+| --- | --- | --- |
+| 温度曲线（自绘） | 不能用自定义 View | 在 App 进程用 `Canvas` 画成 `Bitmap`，塞进 `ImageView` |
+| 形象天气图标 | 矢量图在第三方桌面进程膨胀有兼容风险（VIVO 实测会出问题） | 提前栅格化成 `Bitmap` 再下发 |
+| "向左滑动查看每小时" | RemoteViews 无法滚动 | 改为 ‹ › 按钮翻页，页码存在 SharedPreferences，效果等价 |
+| 实时时钟 | App 进程不常驻 | 用白名单里的 `TextClock`——它由系统在桌面进程自己走时 |
+
+> **初学者提示**：`TextClock` 是个值得记住的例外——它是极少数"活的"小组件控件，
+> 由系统替你刷新，不需要 App 进程参与。凡是"看起来在动"的小组件内容，
+> 要么是 `TextClock`/`AnalogClock` 这种特例，要么背后一定有个进程在周期性更新它。
+
+#### 5.10.2 数据从哪来：三种刷新时机拼成的"最省电"方案
+
+小组件不能常驻后台刷新，Android 也不允许。本项目的做法是**三种时机各司其职**：
+
+1. **App 内刷新时顺手同步**（零成本）：`MainActivity` 网络刷新成功后调
+   `WidgetSync.updateAllFromApp()`——反正数据已经在手里，顺手推给组件；
+2. **定时兜底**：`JobScheduler` 每 30 分钟唤一次（`updatePeriodMillis` 最小值是
+   30 分钟且不可更小，自己用 JobInfo 反而更可控）；
+3. **拉取去重与缓存**：30 秒内重复的刷新请求合并成一次；30 分钟内的数据直接用
+   SharedPreferences 里的 JSON 缓存，不重复联网。
+
+`onUpdate()` 收到广播后用 `goAsync()` 拿一个 `PendingResult`，在单线程里串行处理完
+再 `finish()`——不占用主线程，也避免并发拉取打爆接口。
+
+#### 5.10.3 点击交互：PendingIntent 是"跨进程的委托书"
+
+小组件的点击发生在桌面进程，但响应该跳转到你的 App——靠 `PendingIntent`：
+你**提前**把"点击后要做什么"打包成对象交给桌面，点击发生时由系统代为执行。
+
+本项目的点击分配：
+- 组件整体 → 打开 `MainActivity`；
+- 逐时组件的温度曲线 → 直达 `HourlyDetailActivity`（带 `city_name/lat/lon` 等 extras）；
+- ‹ › 翻页按钮 → 发给组件**自己的广播**（`setOnClickPendingIntent` 指向 Provider 自身），
+  在 `onReceive` 里改页码后只重绘这一个组件，不进 App、不闪屏。
+
+#### 5.10.4 一个组件 = 三个注册点
+
+初学者经常"代码都写了，桌面里找不到"，多半是注册点漏了。完整清单：
+
+1. **`res/xml/widget_*_info.xml`**：声明初始宽高（`minWidth/minHeight`，dp）、
+   最小可 resize 尺寸、 resizeMode。尺寸换算经验公式：**所需格子数 ≈ (dp + 30) / 70**，
+   例如 4×3 的组件 `minWidth=250dp`、`minHeight=180dp`；
+2. **`AndroidManifest.xml` 里的 `<receiver>`**：`android:label` 就是桌面挑选列表里显示的
+   组件名，`meta-data` 指向上面的 info xml，`exported=false`（不对外）+
+   `APPWIDGET_UPDATE` intent-filter（系统据此识别这是组件）；
+3. **`AppWidgetProvider` 子类**：本项目为减少样板代码，4 个 Provider 都继承
+   `WeatherWidgetBase`，公共逻辑（goAsync、翻页、尺寸变化、删除时清理页码）全部在基类。
+
+<details>
+<summary><b>📖 深入：逐时组件渲染的核心代码走读（点开查看）</b></summary>
+
+以最复杂的「逐时预报 4×3」为例，[WidgetRenderer.java](app/src/main/java/com/cleanweather/app/widget/WidgetRenderer.java)
+里做了这几件事：
+
+```java
+// 1) 页码归一化：组件可能几天没更新，数据条数变了，页码取模防止越界
+int page = ((raw % maxPages) + maxPages) % maxPages;
+
+// 2) 顶部一行：温度 + 一字天气 + 空气等级胶囊
+v.setTextViewText(R.id.w2Temp, FormatUtil.tempWithUnit(cur.temp));
+v.setTextViewText(R.id.w2Cond, condChar(cur.icon));      // "雨" / "雾" / "晴"…
+
+// 3) 中部曲线：Canvas 画 Bitmap（RemoteViews 唯一可行的自绘方式）
+//    page==0 时在第一个点画"现在"虚线基线
+v.setImageViewBitmap(R.id.w2Chart, renderCurve(ctx, pageHours, wPx, hPx, page == 0, 1, false));
+
+// 4) 底部 5 列：形象天气图标（栅格化）+ 时间，与曲线数据一一对应
+setIcon(ctx, v, iconIds[i], h.icon, iconPx);   // 内部：getDrawable→setBounds→Bitmap
+v.setTextViewText(timeIds[i], i == 0 ? "现在" : formatHour(h.valid));
+
+// 5) 点击委托：三个区域三种去向（主页 / 逐时详情页 / 翻页广播）
+v.setOnClickPendingIntent(R.id.w2Chart, hourlyPi(ctx, city));
+v.setOnClickPendingIntent(R.id.w2Prev, pagePi(ctx, provider, id, false));
+```
+
+为什么图标要先栅格化？因为矢量 drawable（`vector`）需要在宿主进程里膨胀成位图，
+部分第三方桌面（VIVO 原子组件实测）的膨胀实现有兼容性问题，会出现图标显示异常。
+提前在自己进程里 `drawable.setBounds() + bitmap.copy()` 转成 Bitmap，跨进程传递的
+就是"死"的像素数据，任何桌面都不会画错。
+
+</details>
+
+<details>
+<summary><b>📖 深入：为什么不用 updatePeriodMillis，而用 JobScheduler？（点开查看）</b></summary>
+
+`widget-info.xml` 里的 `updatePeriodMillis` 有两个硬伤：
+1. **最小值被系统钳到 30 分钟**——想更快刷新没有合法途径；
+2. 它触发的是全量 `onUpdate` 广播，**没有网络可用性判断、没有去重**，
+   弱网下白白耗电。
+
+换成 `JobScheduler`（`WidgetSync` 内部）可以获得：
+- `setPeriodic()` 自由控制周期（本项目 30 分钟，系统下限 15 分钟）；
+- `setRequiredNetworkType(NETWORK_TYPE_ANY)`——没网就不醒；
+- `setPersisted(true)`——重启后依然有效，无需开机广播。
+
+这也是 README 第 7 节踩坑思想的一次复用：**能交给系统调度的事，不要自己守进程**。
+
+</details>
+
+> **初学者提示**：写小组件时的 debug 体验比写页面差很多——它运行在别人的进程里，
+> 断点不方便，日志要过滤 `AppWidgetHost`/你的 Provider tag。经验是：先把数据流
+> （缓存→解析→渲染清单）在单元可验证的普通类里跑通，`Provider` 只做"接线"。
+> 本项目把全部渲染逻辑放进静态 `WidgetRenderer`、全部数据逻辑放进 `WidgetSync`，
+> 4 个 Provider 加起来每个不到 10 行，就是这个原因。
+
 ---
 
 ## 6. 构建、签名与发布
