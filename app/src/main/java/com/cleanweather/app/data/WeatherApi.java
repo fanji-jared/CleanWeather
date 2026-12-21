@@ -118,8 +118,10 @@ public final class WeatherApi {
                 + "&lifeDays=2&lifeModes=18&includeLifeActivity=true&lifeSubTypes=1,3,4,10,26"
                 + "&insights=65536&startDate=-1&endDate=%2B9"
                 + "&discardFutureInsightTimeseries=false"
-                + "&latitude=" + String.format(Locale.US, "%.6f", lat)
-                + "&longitude=" + String.format(Locale.US, "%.6f", lon);
+                // 注意：overview 接口只认 lat / lon，传 latitude / longitude 会被忽略并回退到 IP 定位，
+                // 导致所有城市返回同一份天气数据（"切换城市温度不变"的根因）
+                + "&lat=" + String.format(Locale.US, "%.6f", lat)
+                + "&lon=" + String.format(Locale.US, "%.6f", lon);
         return httpGet(url);
     }
 

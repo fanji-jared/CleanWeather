@@ -31,8 +31,8 @@
 | --- | --- |
 | 应用名 | 纯净天气（CleanWeather） |
 | 包名 | `com.cleanweather.app` |
-| 版本 | 1.2.0（versionCode 7） |
-| 产物 | `dist/CleanWeather-1.2.0-release.apk`（已签名） |
+| 版本 | 1.2.1（versionCode 8） |
+| 产物 | `dist/CleanWeather-1.2.1-release.apk`（已签名） |
 | 最低版本 | **Android 5.0（API 21）** |
 | 目标版本 | Android 14（API 34） |
 | 第三方依赖 | **零依赖**（纯 Java + Android 原生 API） |
@@ -163,7 +163,7 @@
 
 | 接口 | 用途 | 关键参数 |
 | --- | --- | --- |
-| `/weather/overview` | **完整预报**（当前/逐小时/10日/预警/生活指数/日月） | `latitude` `longitude` `units=C` |
+| `/weather/overview` | **完整预报**（当前/逐小时/10日/预警/生活指数/日月） | `lat` `lon` `units=C` |
 | `/weather/current` | **多城市批量当前温度** | `latLongList=lat,lon\|lat,lon\|...` |
 | `/weather/locations/search` | **经纬度反查地名** | `lat` `lon` `locale=zh-cn` |
 | `/weather/api/v6/Places/AutoSuggest` | **城市搜索（含 307 重定向）** | `q=关键词` `setmkt=zh-cn` |
@@ -181,7 +181,7 @@ GET https://assets.msn.cn/service/weather/overview
     &lifeDays=2&lifeModes=18&includeLifeActivity=true&lifeSubTypes=1,3,4,10,26  # 生活指数
     &insights=65536          # 温度趋势洞察
     &startDate=-1&endDate=%2B9   # 昨天 ~ 未来 9 天
-    &latitude=29.388081&longitude=104.925354   # 坐标（6 位小数）
+    &lat=29.388081&lon=104.925354   # 坐标（6 位小数，参数名必须为 lat / lon）
 ```
 
 > 抓包时看到的 `apikey` / `appId` 是网页端写死在 JS 里的**公开标识**，
@@ -782,6 +782,37 @@ jarsigner -verify app-release.apk     # → "jar verified."
 
 > 本节记录每一次版本迭代中的 Bug 修复与改进，方便回溯与学习。
 > 每一个条目都写清了「现象 / 根因 / 修复」，这正是初学者最该积累的部分。
+
+### v1.2.1（versionCode 8）— 修复切换城市温度不变
+
+**发布日期**：2026-12-21
+
+#### 🐛 修复
+
+- **现象**：切换城市后主页温度、天气状况没有任何变化，城市名却已更新；
+- **根因 1（主因）**：`/weather/overview` 请求把坐标参数写成了 `latitude` / `longitude`，
+  而 MSN 接口实际只识别 `lat` / `lon`。多余的参数被忽略后，服务端回退到**按请求 IP 定位**，
+  于是所有城市拿到的是同一份（IP 所在地）天气数据。城市列表页用的是 `latLongList` 参数，
+  所以列表里各城市温度正常，进一步印证了问题出在 overview 请求参数上；
+- **根因 2（并发竞态）**：切换城市时若上一城市的请求仍在途，`refreshing` 标志会把新请求直接
+  吞掉；旧请求返回后又用当前 `city.id` 写缓存并渲染，把旧城市天气写进新城市缓存；
+  同时 `data` 未清空，新城市加载失败或较慢时界面仍停留在旧城市温度；
+- **修复**：
+  - `WeatherApi.fetchOverviewBody` 改用 `lat` / `lon` 传坐标；
+  - `MainActivity` 引入请求序号 `requestSeq`：切换城市/重新定位后立即发起新请求，
+    迟到的旧响应直接丢弃，不再跨城市写缓存；
+  - 切换城市时清空旧城市界面数据并展示新城市缓存，加载失败显示错误页而不是旧温度；
+  - 切换城市后允许绕过同城 `refreshing` 去重，避免切换请求被吞。
+
+#### ✅ 本次验证
+
+- 接口实测：`lat/lon` 请求北京 1°C / 广州 12°C / 成都 8°C / 乌鲁木齐 -13°C / 沈阳 -4°C，
+  且 `userProfile.used` 坐标与请求一致；`latitude/longitude` 则全部返回 IP 定位的同一份数据；
+- `gradle assembleRelease` → **BUILD SUCCESSFUL**；
+- `aapt2 dump badging` → `versionCode=8`、`versionName=1.2.1`、`sdkVersion=21`、`targetSdkVersion=34`；
+- `apksigner verify` → v1 + v2 签名验证通过（与历史版本同一密钥）。
+
+---
 
 ### v1.2.0（versionCode 7）— 小组件自定义设置
 

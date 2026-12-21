@@ -75,6 +75,10 @@ public class MainActivity extends Activity {
 
     private boolean refreshing;
     private boolean locating;
+    /** 请求序号：每次发起新的天气请求自增，用于丢弃切换城市后迟到的旧响应 */
+    private int requestSeq;
+    /** 当前正在请求中的城市 id（允许切换城市时立即发起新请求） */
+    private String inflightCityId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -121,7 +125,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        loadSelectedCity();
+        loadSelectedCity(false);
 
         // 首次启动就申请定位权限（此前缺失，导致权限默认关闭、无法定位）
         // 用 post 延迟到界面布局完成后再申请，确保系统权限对话框能正常弹出
@@ -197,32 +201,54 @@ public class MainActivity extends Activity {
         return t > 0 ? TimeUtil.formatUpdateAt(t) : getString(R.string.last_update_unknown);
     }
 
-    private void loadSelectedCity() {
+    /**
+     * 读取选中城市并加载天气。
+     * @param forceRefresh 同一城市时也强制重新请求（如重新定位后坐标变化、或手动刷新）
+     */
+    private void loadSelectedCity(boolean forceRefresh) {
         String id = store.getSelectedCityId();
+        City picked = null;
         for (City c : store.loadCities()) {
             if (c.id.equals(id)) {
-                city = c;
+                picked = c;
                 break;
             }
         }
-        if (city == null) {
+        if (picked == null) {
             List<City> all = store.loadCities();
-            city = all.isEmpty() ? defaultBeijing() : all.get(0);
+            picked = all.isEmpty() ? defaultBeijing() : all.get(0);
         }
+        // 城市或坐标发生变化都视为切换城市（重新定位会复用 id 但坐标已变）
+        boolean changed = city == null || !city.id.equals(picked.id)
+                || city.lat != picked.lat || city.lon != picked.lon;
+        city = picked;
         renderCity();
-        refresh(true);
+        if (changed) {
+            // 切换城市：立即丢弃上一城市的界面数据，避免新城市加载期间/失败后仍显示旧城市温度
+            data = null;
+            resetWeatherUi();
+            refresh(true);
+        } else if (forceRefresh || data == null) {
+            refresh(false);
+        }
+    }
+
+    /** 清空天气相关界面，回到占位状态（切换城市时调用） */
+    private void resetWeatherUi() {
+        if (currentTemp != null) currentTemp.setText(FormatUtil.tempWithUnit(Double.NaN));
+        if (currentCap != null) currentCap.setText("");
+        if (tempHiLo != null) tempHiLo.setText("");
+        if (footer != null) footer.setText("");
+        if (currentIcon != null) currentIcon.setImageResource(IconMapper.iconRes(-1));
+        if (contentList != null) contentList.removeAllViews();
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent dataIntent) {
         super.onActivityResult(requestCode, resultCode, dataIntent);
         if (requestCode == REQ_CITY_PICK) {
-            City old = city;
-            loadSelectedCity();
-            if (old == null || !old.id.equals(city.id)) {
-                renderCity();
-                refresh(true);
-            }
+            // 未切换城市时 loadSelectedCity 内部会跳过重复请求
+            loadSelectedCity(false);
         }
     }
 
@@ -238,7 +264,14 @@ public class MainActivity extends Activity {
     // ================= 数据加载 =================
 
     private void refresh(boolean showLoading) {
-        if (refreshing || city == null) return;
+        if (city == null) return;
+        // 同一城市正在请求中则跳过重复请求；切换城市时允许立即发起新请求，
+        // 旧请求的响应会因 requestSeq 不匹配而被丢弃，不会覆盖新城市数据
+        if (refreshing && city.id.equals(inflightCityId)) return;
+        final int seq = ++requestSeq;
+        final String reqCityId = city.id;
+        inflightCityId = reqCityId;
+
         refreshing = true;
         if (showLoading && data == null) loadingOverlay.setVisibility(View.VISIBLE);
         errorOverlay.setVisibility(View.GONE);
@@ -247,12 +280,12 @@ public class MainActivity extends Activity {
         final double lat = city.lat;
         final double lon = city.lon;
 
-        // 先展示缓存
-        String cached = store.loadWeatherCache(city.id);
+        // 先展示当前城市缓存（只展示属于该城市的缓存）
+        String cached = store.loadWeatherCache(reqCityId);
         if (data == null && cached != null) {
             try {
                 WeatherData cd = WeatherData.parse(cached);
-                if (cd != null) {
+                if (cd != null && seq == requestSeq) {
                     data = cd;
                     render();
                 }
@@ -267,12 +300,15 @@ public class MainActivity extends Activity {
                 try {
                     String body = WeatherApi.fetchOverviewBody(lat, lon);
                     final WeatherData wd = WeatherData.parse(body);
+                    if (wd == null) throw new org.json.JSONException("empty weather response");
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
-                            store.saveWeatherCache(city.id, body);
+                            // 过期响应（期间已切换城市/重新定位）：直接丢弃，绝不写入新城市的缓存
+                            if (seq != requestSeq) return;
+                            store.saveWeatherCache(reqCityId, body);
                             long now = System.currentTimeMillis();
-                            store.setCacheTime(city.id, now);
+                            store.setCacheTime(reqCityId, now);
                             store.setLastUpdateTime(now);
                             data = wd;
                             render();
@@ -284,6 +320,7 @@ public class MainActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
+                            if (seq != requestSeq) return;
                             if (data == null) {
                                 loadingOverlay.setVisibility(View.GONE);
                                 errorText.setText(getString(R.string.network_error));
@@ -297,7 +334,10 @@ public class MainActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
+                            // 已有更新的请求接管状态时，不能重置它的刷新标志与按钮状态
+                            if (seq != requestSeq) return;
                             refreshing = false;
+                            inflightCityId = null;
                             btnRefresh.setAlpha(1f);
                             loadingOverlay.setVisibility(View.GONE);
                             // 刷新结束收起下拉头部
@@ -1098,8 +1138,8 @@ public class MainActivity extends Activity {
             public void run() {
                 locating = false;
                 if (isFinishing() || isDestroyed()) return;
-                loadSelectedCity();
-                refresh(true);
+                // 重新定位后坐标可能变化：强制重新加载并刷新
+                loadSelectedCity(true);
             }
         });
     }

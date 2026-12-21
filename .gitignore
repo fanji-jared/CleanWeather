@@ -19,3 +19,6 @@ captures/
 # OS
 .DS_Store
 Thumbs.db
+
+# 本地工作数据
+.workbuddy/
